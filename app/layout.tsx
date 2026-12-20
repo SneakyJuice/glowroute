@@ -18,6 +18,7 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
+  icons: { icon: '/favicon.svg' },
   title: 'GlowRoute — Discover Aesthetic Wellness',
   description: 'Discover the most curated aesthetic wellness providers near you — verified clinics, real results.',
   keywords: 'medspa, aesthetic clinic, botox, filler, semaglutide, peptide therapy, IV therapy, Tampa',
