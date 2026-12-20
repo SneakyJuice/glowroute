@@ -30,6 +30,12 @@ import { calculateGlowScore } from '@/lib/glowscore'
 import { GlowScoreProfileCard } from '@/components/GlowScoreBadge'
 import { PostHogClinicTracker } from '@/components/PostHogClinicTracker'
 import { TREATMENTS, TREATMENT_SLUGS } from '@/lib/treatments'
+import {
+  cityStateLabel,
+  cityTreatmentRobots,
+  clinicsMatchingTreatment,
+  dominantStateAbbr,
+} from '@/lib/city-treatment-seo'
 import ClinicCard from '@/components/ClinicCard'
 
 /** Normalize a city name to a URL-safe slug */
@@ -53,7 +59,8 @@ export async function generateMetadata({ params }: PageProps) {
     return {
       title: `${TREATMENTS.find(t => t.slug === slug)?.name ?? slug} in ${city.replace(/-/g, ' ')} | GlowRoute`,
       alternates: { canonical: `${SITE_URL}/clinics/${city}/${slug}` },
-      robots: { index: false, follow: true },
+      // Thin-page guard: index only when at least 5 visible clinics in this city list the treatment.
+      robots: cityTreatmentRobots(await countCityTreatmentMatches(city, slug)),
     }
   }
   const clinic = await fetchClinicByExactSlug(slug)
@@ -72,7 +79,7 @@ export async function generateMetadata({ params }: PageProps) {
     clinicOverride?.description ??
       truncate(
         clinic.description ||
-          `Discover ${clinic.name} in ${clinic.city}, FL — ${(clinic.treatments || []).slice(0, 3).join(', ')}. Book a consultation today.`,
+          `Discover ${clinic.name} in ${cityStateLabel(clinic.city, dominantStateAbbr([clinic]))} — ${(clinic.treatments || []).slice(0, 3).join(', ')}. Book a consultation today.`,
         160
       )
   )
@@ -130,6 +137,16 @@ function StarRating({ rating }: { rating: number }) {
   )
 }
 
+async function countCityTreatmentMatches(city: string, treatment: string): Promise<number> {
+  try {
+    const clinics = await fetchRelatedClinics(city, treatment)
+    return clinicsMatchingTreatment(clinics, treatment).length
+  } catch {
+    // If the directory cannot be read, keep the page out of the index rather than guessing.
+    return 0
+  }
+}
+
 // ─── Treatment City Page (disambiguation) ────────────────────────────────────
 async function TreatmentCityPage({ city, treatment }: { city: string; treatment: string }) {
   const treatmentInfo = TREATMENTS.find(t => t.slug === treatment)
@@ -140,7 +157,7 @@ async function TreatmentCityPage({ city, treatment }: { city: string; treatment:
       <section className="bg-onyx py-12 px-6">
         <div className="max-w-5xl mx-auto">
           <p className="text-stone text-sm uppercase tracking-widest mb-2">
-            {city.split('-').map(w => w[0].toUpperCase() + w.slice(1)).join(' ')}, FL
+            {cityStateLabel(city.split('-').map(w => w[0].toUpperCase() + w.slice(1)).join(' '), dominantStateAbbr(clinics))}
           </p>
           <h1 className="font-serif text-3xl md:text-4xl font-light text-ivory mb-3">
             {treatmentInfo?.name ?? treatment} Providers
